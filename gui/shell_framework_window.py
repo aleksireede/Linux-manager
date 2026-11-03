@@ -20,6 +20,7 @@ from programs.shell_frameworks import (
     set_theme,
     set_default_shell,
 )
+from gui.shell_plugins_dialog import ShellPluginsDialog
 
 
 class ShellFrameworkWindow(QWidget):
@@ -79,6 +80,15 @@ class ShellFrameworkWindow(QWidget):
         theme_row.addStretch()
         surface_layout.addLayout(theme_row)
 
+        plugin_row = QHBoxLayout()
+        plugin_row.addWidget(QLabel("Plugins / extensions:"))
+        self.plugins_button = QPushButton("Manage plugins")
+        self.plugins_button.clicked.connect(self.open_plugins)
+        plugin_row.addWidget(self.plugins_button)
+        plugin_row.addStretch()
+        surface_layout.addLayout(plugin_row)
+        self.plugins_dialog = None
+
         layout.addWidget(surface)
 
     def refresh(self):
@@ -105,6 +115,7 @@ class ShellFrameworkWindow(QWidget):
             self.install_button.setEnabled(False)
             self.theme_selector.clear()
             self.theme_selector.setEnabled(False)
+            self.plugins_button.setEnabled(False)
             self.status_label.setText("Only Bash and Zsh login shells are supported.")
             return
 
@@ -131,6 +142,7 @@ class ShellFrameworkWindow(QWidget):
             "Installed. Theme changes apply in new terminals." if installed
             else "Install adds a managed block to your shell config and saves a backup."
         )
+        self.plugins_button.setEnabled(installed)
 
     def update_shell_button(self, *_):
         selected_shell = self.shell_selector.currentData()
@@ -196,3 +208,15 @@ class ShellFrameworkWindow(QWidget):
         except Exception as error:
             QMessageBox.critical(self, "Could not change shell theme", str(error))
             self.refresh()
+
+    def open_plugins(self):
+        if not self.framework or not is_framework_installed(self.shell):
+            return
+        if self.plugins_dialog is None:
+            self.plugins_dialog = ShellPluginsDialog(self.shell, self)
+        else:
+            self.plugins_dialog.shell = self.shell
+            self.plugins_dialog.refresh()
+        self.plugins_dialog.show()
+        self.plugins_dialog.raise_()
+        self.plugins_dialog.activateWindow()

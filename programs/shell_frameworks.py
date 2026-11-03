@@ -123,6 +123,73 @@ def current_theme(shell, home=None):
     return match.group(1) if match else None
 
 
+def available_plugins(shell, home=None):
+    """Return plugin names shipped with the installed framework."""
+    if shell not in FRAMEWORKS:
+        return []
+    plugins_dir = framework_path(shell, home) / "plugins"
+    if not plugins_dir.is_dir():
+        return []
+    names = set()
+    for path in plugins_dir.iterdir():
+        zsh_plugin = path / f"{path.name}.plugin.zsh"
+        if path.is_dir() and (zsh_plugin.is_file() or (path / "plugin.sh").is_file()):
+            names.add(path.name)
+    return sorted(names, key=str.casefold)
+
+
+def current_plugins(shell, home=None):
+    """Read the enabled plugin list from the shell config."""
+    if shell not in FRAMEWORKS:
+        return []
+    try:
+        content = shell_config_path(shell, home).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    match = re.search(r"^[ \t]*plugins[ \t]*=[ \t]*\(([^)]*)\)", content, re.MULTILINE | re.DOTALL)
+    if not match:
+        return []
+    # Shell arrays use whitespace between names; commas are not separators.
+    values = []
+    for line in match.group(1).splitlines():
+        values.extend(line.split("#", 1)[0].split())
+    return values
+
+
+def set_plugins(shell, plugins, home=None):
+    """Replace the configured plugin list while preserving other shell settings."""
+    if shell not in FRAMEWORKS or not is_framework_installed(shell, home):
+        raise RuntimeError("Install the shell framework before choosing plugins.")
+    selected = list(dict.fromkeys(plugins))
+    available = set(available_plugins(shell, home))
+    invalid = set(selected) - available
+    if invalid:
+        raise ValueError(f"Unknown {FRAMEWORKS[shell]['name']} plugin: {', '.join(sorted(invalid))}.")
+    config_path = shell_config_path(shell, home)
+    content = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+    assignment = "plugins=(" + " ".join(selected) + ")"
+    pattern = re.compile(r"^[ \t]*plugins[ \t]*=[ \t]*\([^)]*\)[ \t]*", re.MULTILINE | re.DOTALL)
+    match = pattern.search(content)
+    if match:
+        content = content[:match.start()] + content[match.end():]
+
+    framework = FRAMEWORKS[shell]
+    source_pattern = re.compile(
+        rf"^.*(?:source|\.)[ \t]+.*{re.escape(framework['source_file'])}.*$",
+        re.MULTILINE,
+    )
+    source_match = source_pattern.search(content)
+    if source_match:
+        content = content[:source_match.start()] + assignment + "\n" + content[source_match.start():]
+    else:
+        content = content.rstrip() + ("\n\n" if content.strip() else "") + assignment + "\n"
+    backup_path = config_path.with_name(config_path.name + ".linux-manager-backup")
+    if config_path.exists() and not backup_path.exists():
+        shutil.copy2(config_path, backup_path)
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(content.rstrip() + "\n", encoding="utf-8")
+
+
 def _managed_block(shell, theme):
     framework = FRAMEWORKS[shell]
     home_var = "$HOME"
