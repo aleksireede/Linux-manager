@@ -207,16 +207,6 @@ elif command -v dnf >/dev/null 2>&1; then
     alias gitpkg='rpm -qa | grep -- "-git" | wc -l'
 fi
 
-if command -v pacman >/dev/null 2>&1; then
-    alias apt='man pacman'
-    alias apt-get='man pacman'
-elif command -v dnf5 >/dev/null 2>&1; then
-    alias apt='man dnf5'
-    alias apt-get='man dnf5'
-elif command -v dnf >/dev/null 2>&1; then
-    alias apt='man dnf'
-    alias apt-get='man dnf'
-fi
 alias please='sudo'
 alias helpme='cht.sh --shell'
 if command -v pacdiff >/dev/null 2>&1; then
