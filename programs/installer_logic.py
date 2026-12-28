@@ -63,7 +63,7 @@ def _catalog_signature():
 
 
 @lru_cache(maxsize=8)
-def _load_fedora_app_records(signature):
+def _load_fedora_app_records():
     """Load Fedora package overrides and repository requirements once."""
     root = Path(__file__).parent.parent / "bin"
     records = {}
@@ -80,7 +80,7 @@ def _load_fedora_app_records(signature):
 def _fedora_app_records():
     # IDE edits do not call clear_app_catalog_cache(), so include catalog file
     # metadata in the cache key to avoid using stale package names in a live UI.
-    return _load_fedora_app_records(_catalog_signature())
+    return _load_fedora_app_records()
 
 
 def clear_app_catalog_cache():
@@ -182,14 +182,14 @@ def _fedora_repository_ready(app_name):
             section = parser[section_id]
             actual_baseurl = section.get("baseurl", "").strip().lower().rstrip("/")
             if section_id == str(repo_id) or (
-                expected_baseurl and expected_baseurl in actual_baseurl
+                    expected_baseurl and expected_baseurl in actual_baseurl
             ):
                 # COPR's own enable command uses a canonical section ID,
                 # which differs from our catalog ID. Match it by repository URL.
                 if (
-                    section.get("enabled", "1").strip() == "1"
-                    and section.get("gpgcheck", "0").strip() == "1"
-                    and expected_key in section.get("gpgkey", "").lower()
+                        section.get("enabled", "1").strip() == "1"
+                        and section.get("gpgcheck", "0").strip() == "1"
+                        and expected_key in section.get("gpgkey", "").lower()
                 ):
                     return True
 
@@ -228,17 +228,18 @@ def fedora_packages_available(app_names):
         available_names = {
             line.strip() for line in result.stdout.splitlines() if line.strip()
         }
+
         # DNF can return a non-zero status when any requested name is missing,
         # while still printing matches for the other names. Keep those matches
         # so one bad catalog entry cannot hide every valid package.
-        def requested_package_is_available(package_name):
-            suffix = package_name.rsplit(".", 1)[-1]
+        def requested_package_is_available(pkg_name):
+            suffix = pkg_name.rsplit(".", 1)[-1]
             if suffix in {
                 "i386", "i486", "i586", "i686", "x86_64", "aarch64", "armv7hl",
                 "ppc64le", "s390x", "riscv64", "noarch",
             }:
-                return package_name in available_names
-            return any(name.startswith(f"{package_name}.") for name in available_names)
+                return pkg_name in available_names
+            return any(name.startswith(f"{pkg_name}.") for name in available_names)
 
         available.update({
             app_name for app_name, package_name in package_names.items()
@@ -517,7 +518,7 @@ def app_install(apps, command: str):
             text=True, bufsize=1,
         )
     if command == "paru":
-        install_command= ["paru", "-S", "--skipreview", "--needed", "--quiet", "--color", "always"]
+        install_command = ["paru", "-S", "--skipreview", "--needed", "--quiet", "--color", "always"]
         conflict_policy = package_conflict_policy()
         if conflict_policy == "replace":
             install_command.append("--noconfirm")
@@ -531,7 +532,9 @@ def app_install(apps, command: str):
         return apps_helper(arch_apps, install_command)
     elif command == "pacman":
         if package_manager() in {"dnf", "dnf5"}:
-            fedora_apps = [_system_package_name(app) for app in apps] if isinstance(apps, list) else _system_package_name(apps)
+            fedora_apps = [_system_package_name(app) for app in apps] if isinstance(apps,
+                                                                                    list) else _system_package_name(
+                apps)
             if not fedora_apps or (isinstance(fedora_apps, list) and any(not app for app in fedora_apps)):
                 return None
             conflict_policy = package_conflict_policy()
@@ -552,9 +555,9 @@ def app_install(apps, command: str):
             ))
             if copr_ids:
                 commands = [
-                    [auth_command, package_manager(), "copr", "enable", copr_id]
-                    for copr_id in copr_ids
-                ] + [command_line]
+                               [auth_command, package_manager(), "copr", "enable", copr_id]
+                               for copr_id in copr_ids
+                           ] + [command_line]
                 return _run_interactive_commands(commands)
             if conflict_policy == "ask":
                 return _run_interactive_command(command_line)
@@ -579,7 +582,7 @@ def app_install(apps, command: str):
 
 
 def _install_packages_individually(packages, command):
-    """Keep one package conflict from cancelling the rest of an install batch."""
+    """Keep one package conflict from cancelling the rest of an installation batch."""
     if not packages:
         return None
 
@@ -635,15 +638,15 @@ def _run_interactive_commands(commands):
     """Run ordered interactive commands in one terminal, stopping on failure."""
 
     script = (
-        "#!/usr/bin/env bash\n"
-        'trap \'rm -f -- "$0"\' EXIT\n'
-        + " && ".join(shlex.join(command) for command in commands) + "\n"
-        'status=$?\n'
-        'if (( status != 0 )); then\n'
-        '    printf "\\nInstallation command exited with status %s. Press Enter to close this terminal." "$status"\n'
-        '    read -r\n'
-        'fi\n'
-        'exit "$status"\n'
+            "#!/usr/bin/env bash\n"
+            'trap \'rm -f -- "$0"\' EXIT\n'
+            + " && ".join(shlex.join(command) for command in commands) + "\n"
+                                                                         'status=$?\n'
+                                                                         'if (( status != 0 )); then\n'
+                                                                         '    printf "\\nInstallation command exited with status %s. Press Enter to close this terminal." "$status"\n'
+                                                                         '    read -r\n'
+                                                                         'fi\n'
+                                                                         'exit "$status"\n'
     )
     script_file = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", prefix="linux-manager-install-", suffix=".sh", delete=False
@@ -658,13 +661,16 @@ def _run_interactive_commands(commands):
         script_path.unlink(missing_ok=True)
         raise
 
+
 def remove_apps(apps, command: str):
     remove_command = []
     if command == "paru":
         remove_command.append("paru")
     elif command == "pacman":
         if package_manager() in {"dnf", "dnf5"}:
-            fedora_apps = [_system_package_name(app) for app in apps] if isinstance(apps, list) else _system_package_name(apps)
+            fedora_apps = [_system_package_name(app) for app in apps] if isinstance(apps,
+                                                                                    list) else _system_package_name(
+                apps)
             if not fedora_apps or (isinstance(fedora_apps, list) and any(not app for app in fedora_apps)):
                 return None
             return apps_helper(fedora_apps, ["sudo", package_manager(), "remove", "-y"])

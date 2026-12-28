@@ -24,7 +24,7 @@ icon_blue_arrow = dir_icons.joinpath("blue_right_arrow.svg")
 # -----------------------------------------------------------------------------
 # Versions
 # -----------------------------------------------------------------------------
-shell_custom_ver = "1.1"
+shell_custom_ver = "1.2"
 
 # -----------------------------------------------------------------------------
 # Config paths
@@ -36,7 +36,7 @@ file_xorg_kb_conf = Path("/etc/X11/xorg.conf.d/00-keyboard.conf")
 file_fstab = Path("/etc/fstab")
 file_bashrc = Path.home().joinpath(".bashrc")
 file_zshrc = Path.home().joinpath(".zshrc")
-file_shell_custom = Path.home().joinpath(".shell_custom")
+file_shell_custom = Path.home().joinpath(".zsh_extra.sh")
 file_fish_sh_conf = Path.home().joinpath(".config", "fish", "config.fish")
 file_zeroconf_pw = Path.home().joinpath(
     ".config", "pipewire", "pipewire.conf.d", "my-zeroconf-discover.conf"
